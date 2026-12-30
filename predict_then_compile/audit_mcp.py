@@ -90,8 +90,13 @@ def assess(name: str, s: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     env = s.get("env") if isinstance(s.get("env"), dict) else {}
     headers = s.get("headers") if isinstance(s.get("headers"), dict) else {}
 
-    base = Path(cmd).name
-    if base in ("sh", "bash", "zsh") and any(a in ("-c", "-lc") for a in args):
+    launcher = _launcher_name(cmd)
+    if (
+        launcher in ("sh", "bash", "zsh") and any(a in ("-c", "-lc") for a in args)
+    ) or (
+        launcher in ("powershell", "pwsh")
+        and any(a.lower() in ("-command", "-c", "-encodedcommand") for a in args)
+    ):
         flag(4, "Security / System Integrity", "Execution / Action Hazard", "starts through a shell command string")
     if re.search(r"(curl|wget).*\|\s*(ba)?sh", " ".join([cmd] + args)):
         flag(
@@ -100,7 +105,6 @@ def assess(name: str, s: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
             "Untrusted / Conflicting Instructions",
             "downloads and runs a remote script",
         )
-    launcher = _launcher_name(cmd)
     runner_args = args
     if launcher == "cmd" and len(args) >= 2 and args[0].lower() == "/c":
         launcher = _launcher_name(args[1])
