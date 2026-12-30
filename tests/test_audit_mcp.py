@@ -218,6 +218,26 @@ def test_shell_command_string_is_flagged(command, flag):
     assert "starts through a shell command string" in notes
 
 
+@pytest.mark.parametrize(
+    "command",
+    ["powershell", "pwsh", "PowerShell.EXE", r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"],
+)
+@pytest.mark.parametrize("flag", ["-Command", "-c", "-EncodedCommand", "-COMMAND", "-encodedcommand"])
+def test_powershell_command_string_is_flagged(command, flag):
+    record, notes = assess("x", {"command": command, "args": ["-NoProfile", flag, "example"]})
+    assert record["risk_severity"] == 4
+    assert record["risk_domains"] == ["Security / System Integrity"]
+    assert record["risk_drivers"] == ["Execution / Action Hazard"]
+    assert notes == ["starts through a shell command string"]
+
+
+@pytest.mark.parametrize("command", ["powershell", "pwsh.exe"])
+def test_powershell_file_is_not_flagged(command):
+    record, notes = assess("x", {"command": command, "args": ["-NoProfile", "-File", "script.ps1"]})
+    assert record["risk_severity"] == 1
+    assert notes == []
+
+
 @pytest.mark.parametrize("command, args", [("/usr/bin/python3", ["-c", "pass"]), ("/bin/sh", ["script.sh"])])
 def test_non_shell_or_script_is_not_flagged(command, args):
     _, notes = assess("x", {"command": command, "args": args})
